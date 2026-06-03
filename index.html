@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL-Check // DFA Syntax Validator</title>
+    <!-- Menggunakan Google Font Fira Code untuk nuansa Programming -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-main: #0F172A;
+            --font-main: #F8FAFC;
+            --accent-blue: #38BDF8;
+            --neon-green: #4ADE80;
+            --warning-yellow: #FBBF24;
+            --error-red: #F87171;
+            --terminal-bg: #020617;
+            --box-bg: #1E293B;
+            --border-glass: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Fira Code', monospace;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--font-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* Container Utama dengan Efek Glassmorphism */
+        .container {
+            width: 100%;
+            max-width: 750px;
+            background: rgba(30, 41, 59, 0.4);
+            border: 1px solid var(--border-glass);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            transition: all 0.5s ease;
+        }
+
+        /* Header Layout */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--border-glass);
+            padding-bottom: 20px;
+            margin-bottom: 25px;
+        }
+
+        .title-area h1 {
+            font-size: 1.5rem;
+            color: var(--accent-blue);
+            font-weight: 700;
+        }
+
+        .title-area p {
+            font-size: 0.8rem;
+            color: #94A3B8;
+            margin-top: 4px;
+        }
+
+        /* Kotak Indikator Live Accuracy */
+        .accuracy-box {
+            background-color: var(--terminal-bg);
+            border: 1px solid var(--border-glass);
+            padding: 10px 15px;
+            border-radius: 6px;
+            text-align: right;
+            transition: border-color 0.3s ease;
+        }
+
+        .accuracy-box span {
+            display: block;
+            font-size: 0.65rem;
+            color: #64748B;
+            font-weight: bold;
+        }
+
+        .accuracy-box #accuracy-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--neon-green);
+            transition: color 0.5s ease;
+        }
+
+        /* Area Kerja (Soal) */
+        .quiz-area {
+            margin-bottom: 25px;
+        }
+
+        .question-box {
+            background-color: var(--box-bg);
+            border-left: 4px solid var(--accent-blue);
+            padding: 20px;
+            border-radius: 0 8px 8px 0;
+            font-size: 1rem;
+            line-height: 1.5;
+            margin-bottom: 15px;
+            min-height: 80px;
+            transition: opacity 0.3s ease;
+        }
+
+        .question-number {
+            font-size: 0.75rem;
+            color: var(--accent-blue);
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        /* Input Field & Button */
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background-color: var(--terminal-bg);
+            border: 1px solid var(--border-glass);
+            padding: 14px 18px;
+            border-radius: 6px;
+            color: var(--font-main);
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent-blue);
+        }
+
+        button {
+            background-color: transparent;
+            border: 1px solid var(--accent-blue);
+            color: var(--accent-blue);
+            padding: 14px 24px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        /* Efek Hover Bersinar (Glow Effect) */
+        button:hover {
+            background-color: var(--accent-blue);
+            color: var(--terminal-bg);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.5);
+        }
+
+        button:disabled {
+            border-color: var(--border-glass);
+            color: #475569;
+            cursor: not-allowed;
+            box-shadow: none;
+            background: transparent;
+        }
+
+        /* Simulasi Terminal */
+        .terminal-log {
+            background-color: var(--terminal-bg);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 18px;
+            min-height: 120px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .terminal-header {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            padding-bottom: 6px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .dot.r { background-color: #ef4444; }
+        .dot.y { background-color: #eab308; }
+        .dot.g { background-color: #22c55e; }
+
+        .log-line {
+            margin-bottom: 4px;
+        }
+        .log-prompt {
+            color: #64748B;
+        }
+
+        /* Modifikator Warna Teks Log Terminal */
+        .text-success { color: var(--neon-green); }
+        .text-warning { color: var(--warning-yellow); }
+        .text-error { color: var(--error-red); }
+
+        /* Halaman Hasil Akhir */
+        .result-screen {
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        .result-screen h2 {
+            color: var(--accent-blue);
+            margin-bottom: 15px;
+        }
+
+        .final-score {
+            font-size: 3rem;
+            font-weight: 700;
+            margin: 20px 0;
+        }
+
+        .restart-btn {
+            margin-top: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Animasi Transisi Halus */
+        .fade-in {
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive Breakpoint */
+        @media (max-width: 600px) {
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+            .accuracy-box {
+                width: 100%;
+                text-align: left;
+            }
+            .input-group {
+                flex-direction: column;
+            }
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="app-container">
+        <!-- HEADER INDIKATOR -->
+        <header>
+            <div class="title-area">
+                <h1>SQL-Check // Terminal</h1>
+                <p>DFA-Based SQL Syntax Validator</p>
+            </div>
+            <div class="accuracy-box" id="acc-box">
+                <span>LIVE ACCURACY</span>
+                <div id="accuracy-value">100%</div>
+            </div>
+        </header>
+
+        <!-- AREA KUIS UTAMA -->
+        <div id="quiz-screen">
+            <div class="quiz-area">
+                <div class="question-box id="q-box">
+                    <div class="question-number" id="q-number">SOAL 1/5</div>
+                    <div id="q-text">Loading question...</div>
+                </div>
+            </div>
+
+            <!-- INPUT FIELD -->
+            <div class="input-group">
+                <input type="text" id="user-input" placeholder="Ketik keyword SQL di sini... (Contoh: SELECT)" autocomplete="off">
+                <button id="action-btn" onclick="processQuery()">Jalankan Query</button>
+            </div>
+
+            <!-- SIMULASI TERMINAL -->
+            <div class="terminal-log">
+                <div class="terminal-header">
+                    <div class="dot r"></div>
+                    <div class="dot y"></div>
+                    <div class="dot g"></div>
+                </div>
+                <div id="terminal-body">
+                    <div class="log-line"><span class="log-prompt">guest@sqlcheck:~$</span> Sistem siap. Silakan masukkan perintah SQL pertama Anda.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN SELESAI / HASIL AKHIR -->
+        <div id="result-screen" class="result-screen hidden fade-in">
+            <h2>Simulasi Selesai!</h2>
+            <p>Rata-rata Akurasi Pengetikan Sintaks SQL Anda:</p>
+            <div class="final-score" id="final-accuracy">0%</div>
+            <p id="conclusion-text">Mengevaluasi hasil...</p>
+            <button class="restart-btn" onclick="resetQuiz()">Ulangi Latihan</button>
+        </div>
+    </div>
+
+    <script>
+        // Bank Data Pertanyaan dan Kunci Jawaban Resmi (Harus UPPERCASE agar konsisten)
+        const bankSoal = [
+            { q: "Perintah SQL yang digunakan untuk mengambil atau menampilkan data dari suatu tabel?", ans: "SELECT" },
+            { q: "Perintah SQL yang digunakan untuk memasukkan baris data (record) baru ke dalam tabel?", ans: "INSERT" },
+            { q: "Perintah SQL yang digunakan untuk memperbarui atau mengubah data yang sudah ada di tabel?", ans: "UPDATE" },
+            { q: "Perintah SQL yang digunakan untuk menghapus baris data tertentu dari dalam tabel?", ans: "DELETE" },
+            { q: "Perintah SQL DDL yang digunakan untuk menghapus objek database seperti tabel atau skema secara permanen?", ans: "DROP" }
+        ];
+
+        let currentQuestionIndex = 0;
+        let jumlahBenar = 0;
+        let totalSoalDikerjakan = 0;
+        let isWaitingNext = false; // Flag untuk mengubah fungsi tombol ("Check" atau "Next")
+
+        // Inisialisasi awal aplikasi saat load
+        window.onload = function() {
+            loadQuestion();
+            // Menambahkan trigger tombol Enter di keyboard pada input field
+            document.getElementById("user-input").addEventListener("keypress", function(event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    document.getElementById("action-btn").click();
+                }
+            });
+        };
+
+        function loadQuestion() {
+            if (currentQuestionIndex < bankSoal.length) {
+                document.getElementById("q-number").innerText = `SOAL ${currentQuestionIndex + 1}/${bankSoal.length}`;
+                document.getElementById("q-text").innerText = bankSoal[currentQuestionIndex].q;
+                document.getElementById("user-input").value = "";
+                document.getElementById("user-input").disabled = false;
+                document.getElementById("action-btn").innerText = "Jalankan Query";
+                isWaitingNext = false;
+                document.getElementById("user-input").focus();
+            } else {
+                showFinalResult();
+            }
+        }
+
+        // Fungsi Utama Saat Tombol Diklik
+        function processQuery() {
+            if (isWaitingNext) {
+                // Skenario jika tombol bertindak sebagai perintah "Lanjut"
+                currentQuestionIndex++;
+                loadQuestion();
+                return;
+            }
+
+            const inputElement = document.getElementById("user-input");
+            let rawInput = inputElement.value.trim();
+
+            if (rawInput === "") {
+                printTerminal("Warning: Kolom input tidak boleh kosong!", "text-warning");
+                return;
+            }
+
+            // Standarisasi menjadi Uppercase agar mesin DFA bersifat Case-Insensitive
+            let cleanedInput = rawInput.toUpperCase();
+            let correctAnswer = bankSoal[currentQuestionIndex].ans;
+
+            totalSoalDikerjakan++;
+
+            // ==========================================
+            // LOGIKA PEMANGGILAN MESIN AUTOMATA (DFA)
+            // ==========================================
+            let isDfaAccepted = dfaSyntaxValidator(cleanedInput, correctAnswer);
+
+            if (isDfaAccepted) {
+                jumlahBenar++;
+                printTerminal(`Sukses: Perintah SQL '${cleanedInput}' valid. Query berhasil dieksekusi di server.`, "text-success");
+            } else {
+                // Jalankan Deteksi Typo via Levenshtein Distance jika DFA Gagal (Rejected)
+                let distance = getLevenshteinDistance(cleanedInput, correctAnswer);
+                
+                if (distance <= 2) {
+                    printTerminal(`Warning: Typo terdeteksi pada sintaks! Apakah maksud Anda adalah '${correctAnswer}'?`, "text-warning");
+                } else {
+                    printTerminal(`Error: Sintaks Tidak Dikenali! Perintah dasar database gagal diproses.`, "text-error");
+                }
+            }
+
+            // Update Statistik Akurasi Real-time
+            updateAccuracyUI();
+
+            // Ubah mode tombol untuk mengunci jawaban saat ini
+            inputElement.disabled = true;
+            document.getElementById("action-btn").innerText = "Lanjut Soal Berikutnya";
+            isWaitingNext = true;
+        }
+
+        // ====================================================================
+        // FUNGSI INI BISA KAMU COPY KE LAPORAN TBO SEBAGAI BUKTI IMPLEMENTASI DFA
+        // ====================================================================
+        /**
+         * Mengemulasikan mesin Deterministic Finite Automata (DFA) secara murni.
+         * @param {string} inputStr - String kata yang dimasukkan user.
+         * @param {string} expectedStr - Kunci jawaban target (misal: "SELECT").
+         * @returns {boolean} - True jika input di-Accept oleh mesin DFA.
+         */
+        function dfaSyntaxValidator(inputStr, expectedStr) {
+            // State awal diset 0
+            let currentState = 0; 
+            
+            // Loop membaca input karakter demi karakter secara sekuensial
+            for (let i = 0; i < inputStr.length; i++) {
+                let currentChar = inputStr[i];
+
+                // Jika karakter saat ini tepat sesuai dengan huruf target pada urutan state tersebut
+                if (currentState < expectedStr.length && currentChar === expectedStr[currentState]) {
+                    currentState++; // Transisi maju menuju state berikutnya
+                } else {
+                    // Masuk ke State Mati (Dead State / Trap State) karena menyimpang dari jalur deterministik
+                    currentState = -1; 
+                    break;
+                }
+            }
+
+            // Final State (State Penerima) tercapai HANYA JIKA indeks state akhir sama dengan panjang karakter kata target
+            let finalState = expectedStr.length;
+
+            if (currentState === finalState) {
+                return true;  // Input String ditumpas/DITERIMA oleh DFA (Accepted)
+            } else {
+                return false; // Input String DITOLAK oleh DFA (Rejected)
+            }
+        }
+
+        // ====================================================================
+        // FUNGSI PEMBANTU: TYPO CHECKER (Levenshtein Distance Algorithm)
+        // ====================================================================
+        function getLevenshteinDistance(a, b) {
+            const matrix = [];
+            for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+            for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+
+            for (let i = 1; i <= b.length; i++) {
+                for (let j = 1; j <= a.length; j++) {
+                    if (b.charAt(i - 1) === a.charAt(j - 1)) {
+                        matrix[i][j] = matrix[i - 1][j - 1];
+                    } else {
+                        matrix[i][j] = Math.min(
+                            matrix[i - 1][j - 1] + 1, // Substitusi
+                            matrix[i][j - 1] + 1,     // Sisipan (Insert)
+                            matrix[i - 1][j] + 1      // Penghapusan (Delete)
+                        );
+                    }
+                }
+            }
+            return matrix[b.length][a.length];
+        }
+
+        // Fungsi Update Komponen Visual Persentase Akurasi di UI atas
+        function updateAccuracyUI() {
+            let accPercentage = Math.round((jumlahBenar / totalSoalDikerjakan) * 100);
+            let accElement = document.getElementById("accuracy-value");
+            
+            accElement.innerText = accPercentage + "%";
+
+            // Mengubah skema warna box indikator berdasarkan level threshold akurasi saat ini
+            if (accPercentage >= 70) {
+                accElement.style.color = "var(--neon-green)";
+            } else if (accPercentage >= 40) {
+                accElement.style.color = "var(--warning-yellow)";
+            } else {
+                accElement.style.color = "var(--error-red)";
+            }
+        }
+
+        // Mencetak log output secara interaktif ke wadah layar Terminal Hitam
+        function printTerminal(message, className) {
+            const terminal = document.getElementById("terminal-body");
+            let timestamp = new Date().toLocaleTimeString();
+            
+            let htmlStructure = `
+                <div class="log-line fade-in">
+                    <span class="log-prompt">[${timestamp}] sqlcheck-svr:~$</span>
+                    <span class="${className}">${message}</span>
+                </div>
+            `;
+            terminal.innerHTML = htmlStructure; // Menimpa log lama agar terfokus pada respons barunya
+        }
+
+        // Membuka layar penutup / hasil evaluasi pengetikan di akhir kuis
+        function showFinalResult() {
+            document.getElementById("quiz-screen").classList.add("hidden");
+            
+            let finalAcc = Math.round((jumlahBenar / bankSoal.length) * 100);
+            document.getElementById("final-accuracy").innerText = finalAcc + "%";
+
+            let conclusionText = "";
+            let colorScore = "";
+
+            if (finalAcc === 100) {
+                conclusionText = "Sempurna! Anda menguasai ejaan dasar sintaks SQL DDL/DML dengan sangat presisi.";
+                colorScore = "var(--neon-green)";
+            } else if (finalAcc >= 70) {
+                conclusionText = "Cukup Baik! Anda memahami logika kata kunci SQL, tingkatkan ketelitian agar bebas dari syntax typo.";
+                colorScore = "var(--warning-yellow)";
+            } else {
+                conclusionText = "Butuh Latihan! Sering terjadi kegagalan pencocokan string otomata. Pelajari kembali ejaan perintah dasar SQL.";
+                colorScore = "var(--error-red)";
+            }
+
+            document.getElementById("final-accuracy").style.color = colorScore;
+            document.getElementById("conclusion-text").innerText = conclusionText;
+            document.getElementById("result-screen").classList.remove("hidden");
+        }
+
+        // Reset semua variabel untuk memulai ulang kuis
+        function resetQuiz() {
+            currentQuestionIndex = 0;
+            jumlahBenar = 0;
+            totalSoalDikerjakan = 0;
+            
+            document.getElementById("accuracy-value").innerText = "100%";
+            document.getElementById("accuracy-value").style.color = "var(--neon-green)";
+            document.getElementById("terminal-body").innerHTML = `<div class="log-line"><span class="log-prompt">guest@sqlcheck:~$</span> Sistem siap. Silakan masukkan perintah SQL pertama Anda.</div>`;
+            
+            document.getElementById("result-screen").classList.add("hidden");
+            document.getElementById("quiz-screen").classList.remove("hidden");
+            loadQuestion();
+        }
+    </script>
+</body>
+</html>
